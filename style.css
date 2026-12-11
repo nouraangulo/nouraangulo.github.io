@@ -92,6 +92,15 @@ main,
   font-size: 1rem;
 }
 
+.site-id { display: flex; flex-direction: column; gap: 0.15rem; }
+
+.site-tagline {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 .site-name {
   font-weight: 600;
   color: var(--ink);
