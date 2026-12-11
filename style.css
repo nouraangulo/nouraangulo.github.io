@@ -382,3 +382,14 @@ pre .s { color: #A34A00; }   /* strings */
 
 /* headings that should use the full width (e.g. the workshop title) */
 h1.h1-wide { max-width: none; }
+
+/* email link in the header */
+.site-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--muted);
+  text-decoration: none;
+}
+.site-email:hover { color: var(--accent); }
+.site-email svg { width: 1em; height: 1em; }
