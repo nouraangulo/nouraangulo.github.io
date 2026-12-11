@@ -265,3 +265,75 @@ code {
   background: rgb(17 20 24 / 0.05);
   border-radius: 3px;
 }
+
+/* ---------- Step-by-step code (workshop page) ---------- */
+@media (min-width: 48rem) {
+  .section.steps { grid-template-columns: 1fr; }   /* full width for code */
+}
+.steps .prose { max-width: 48rem; }
+
+.step-list {
+  counter-reset: step;
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0 !important;
+  max-width: none !important;
+}
+.step-list > li {
+  counter-increment: step;
+  margin: 0 0 2.5rem;
+}
+.step-list h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0 0 0.4rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.step-list h3::before {
+  content: counter(step);
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--highlight);
+  color: #111418;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.step-list p { margin: 0 0 0.75rem; color: var(--muted); }
+
+pre {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  background: #F6F7F9;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  tab-size: 2;
+}
+pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  color: #111418;
+}
+pre .c { color: #6A737D; }   /* comments */
+pre .s { color: #A34A00; }   /* strings */
+
+@media (prefers-color-scheme: dark) {
+  pre { background: #161A1F; }
+  pre code { color: #E6E8EB; }
+  pre .c { color: #8B949E; }
+  pre .s { color: #FFB27A; }
+  code { background: rgb(255 255 255 / 0.08); }
+}
+/* let wide code blocks scroll inside their box instead of stretching the page */
+.section > * { min-width: 0; }
+.section .prose .step-list > li { margin-bottom: 2.5rem; }

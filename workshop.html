@@ -78,6 +78,155 @@
       </div>
     </section>
 
+    <section class="section steps" aria-labelledby="code-heading">
+      <h2 id="code-heading">Step by step</h2>
+      <div class="prose">
+        <p>The workshop code, in the order we build it. The data comes from the MIT Election Data + Science Lab, prepared for the session as <code>countypres.csv</code> and <code>fulldata.csv</code>.</p>
+        <ol class="step-list">
+          <li>
+            <h3>Load the packages</h3>
+            <p>Three packages do all the work: <code>tidyverse</code> for data and plots, <code>tigris</code> for Census boundary files, and <code>sf</code> for spatial data.</p>
+            <pre><code class="language-r">library(tidyverse) <span class="c"># manipulating data and plotting</span>
+library(tigris)    <span class="c"># accessing county and state shapes</span>
+library(sf)        <span class="c"># working with spatial data</span></code></pre>
+          </li>
+          <li>
+            <h3>Load and inspect the election data</h3>
+            <p>Each row is one county in one election year, with total votes and votes for each party.</p>
+            <pre><code class="language-r">countypres &lt;- read.csv(<span class="s">"countypres.csv"</span>, stringsAsFactors = TRUE)
+
+head(countypres) <span class="c"># first six rows</span>
+tail(countypres) <span class="c"># last six rows</span></code></pre>
+          </li>
+          <li>
+            <h3>Compute vote shares and fix the county codes</h3>
+            <p>Raw vote counts aren&rsquo;t comparable across counties of different sizes, so we turn them into shares. FIPS codes also need padding to five digits: Alabama&rsquo;s <code>1001</code> should be <code>01001</code>, or the join later will fail.</p>
+            <pre><code class="language-r">countypres &lt;- countypres %&gt;%
+  mutate(dem_share = democrat / total,
+         rep_share = republican / total)
+
+countypres &lt;- countypres %&gt;%
+  mutate(county_fips = str_pad(as.character(county_fips), width = 5, pad = <span class="s">"0"</span>))</code></pre>
+          </li>
+          <li>
+            <h3>Compute the partisan shift</h3>
+            <p>Reshape the data so each county is one row with a column per year, then subtract to get the change in Democratic share.</p>
+            <pre><code class="language-r">shift &lt;- countypres %&gt;%
+  select(year, county_fips, dem_share) %&gt;%
+  pivot_wider(names_from = year, values_from = dem_share, names_prefix = <span class="s">"dem_"</span>)
+
+shift &lt;- shift %&gt;%
+  mutate(shift = dem_2020 - dem_2016)</code></pre>
+          </li>
+          <li>
+            <h3>Bring in the county shapes</h3>
+            <p><code>tigris</code> downloads Census boundary files straight into R as spatial data.</p>
+            <pre><code class="language-r">options(tigris_use_cache = TRUE)
+
+counties &lt;- counties(cb = TRUE, resolution = <span class="s">"20m"</span>, year = 2020)</code></pre>
+          </li>
+          <li>
+            <h3>Join the shapes to the election data</h3>
+            <p>The shapes already carry a five-digit FIPS code, called <code>GEOID</code>, so we join on that.</p>
+            <pre><code class="language-r">map &lt;- counties %&gt;%
+  left_join(shift, by = c(<span class="s">"GEOID"</span> = <span class="s">"county_fips"</span>))</code></pre>
+          </li>
+          <li>
+            <h3>Draw a first map</h3>
+            <p><code>geom_sf()</code> draws each county and fills it by its shift. Dropping Alaska, Hawaii and Puerto Rico keeps the mainland readable.</p>
+            <pre><code class="language-r">map &lt;- map %&gt;% filter(!STATEFP %in% c(<span class="s">"02"</span>, <span class="s">"15"</span>, <span class="s">"72"</span>)) <span class="c"># exclude Alaska, Hawaii, PR</span>
+
+ggplot(map) +
+  geom_sf(aes(fill = shift), color = NA)</code></pre>
+          </li>
+          <li>
+            <h3>Choose a colour scale that tells the truth</h3>
+            <p>A diverging red&ndash;blue palette fits a shift that can go either way. We set limits that are the same on both sides so zero sits in the middle, and squish the few extreme counties to the ends of the scale instead of leaving them grey.</p>
+            <pre><code class="language-r">ggplot(map) +
+  geom_sf(aes(fill = shift), color = NA) +
+  scale_fill_distiller(
+    palette = <span class="s">"RdBu"</span>,
+    direction = 1,           <span class="c"># blue for Democratic gains</span>
+    limits = c(-0.2, 0.2),   <span class="c"># symmetric around zero</span>
+    oob = scales::squish)    <span class="c"># extreme values go to the ends</span></code></pre>
+          </li>
+          <li>
+            <h3>Finish the map</h3>
+            <p>Add state borders, labels and a clean theme. This is the map at the top of this page.</p>
+            <pre><code class="language-r">states &lt;- states(cb = TRUE, resolution = <span class="s">"20m"</span>, year = 2020)
+states &lt;- states %&gt;% filter(!STATEFP %in% c(<span class="s">"02"</span>, <span class="s">"15"</span>, <span class="s">"72"</span>))
+
+ggplot(map) +
+  geom_sf(aes(fill = shift), color = NA) +
+  geom_sf(data = states, color = <span class="s">"black"</span>, fill = NA) +
+  scale_fill_distiller(
+    palette = <span class="s">"RdBu"</span>,
+    direction = 1,
+    limits = c(-0.2, 0.2),
+    oob = scales::squish,
+    labels = scales::percent) +
+  labs(title = <span class="s">"County-Level Partisan Shift, 2016-2020"</span>,
+       caption = <span class="s">"Source: MIT Election Data + Science Lab"</span>,
+       fill = <span class="s">"Shift in Dem\nVote Share"</span>) +
+  theme_void() +
+  theme(legend.position = <span class="s">"right"</span>)</code></pre>
+          </li>
+          <li>
+            <h3>Zoom in on one state</h3>
+            <p>Participants pick a state to look at more closely. A blue county here moved toward Democrats, which doesn&rsquo;t mean Democrats won it.</p>
+            <pre><code class="language-r">ggplot(map %&gt;% filter(STATE_NAME == <span class="s">"Texas"</span>)) +
+  geom_sf(aes(fill = shift), color = NA) +
+  scale_fill_distiller(
+    palette = <span class="s">"RdBu"</span>,
+    direction = 1,
+    limits = c(-0.2, 0.2),
+    oob = scales::squish)</code></pre>
+          </li>
+          <li>
+            <h3>Your turn: add 2024 and track who won</h3>
+            <p>Participants repeat the steps with 2024 included, work out the winner in each county for each year, and group counties by their path across the three elections.</p>
+            <pre><code class="language-r">fulldata &lt;- read.csv(<span class="s">"fulldata.csv"</span>, stringsAsFactors = TRUE)
+
+fulldata &lt;- fulldata %&gt;%
+  mutate(dem_share = democrat / total,
+         rep_share = republican / total) %&gt;%
+  pivot_wider(id_cols = county_fips,
+              names_from = year,
+              values_from = c(dem_share, rep_share)) %&gt;%
+  mutate(county_fips = str_pad(county_fips, width = 5, pad = <span class="s">"0"</span>))
+
+mapcombined &lt;- counties %&gt;%
+  left_join(fulldata, by = c(<span class="s">"GEOID"</span> = <span class="s">"county_fips"</span>)) %&gt;%
+  mutate(win2016 = ifelse(dem_share_2016 &gt; rep_share_2016, <span class="s">"dem"</span>, <span class="s">"rep"</span>),
+         win2020 = ifelse(dem_share_2020 &gt; rep_share_2020, <span class="s">"dem"</span>, <span class="s">"rep"</span>),
+         win2024 = ifelse(dem_share_2024 &gt; rep_share_2024, <span class="s">"dem"</span>, <span class="s">"rep"</span>))
+
+newmap &lt;- mapcombined %&gt;%
+  mutate(trend = paste(win2016, win2020, win2024, sep = <span class="s">" -&gt; "</span>))
+
+ggplot() +
+  geom_sf(data = newmap, aes(fill = trend), color = NA) +
+  geom_sf(data = states, color = <span class="s">"black"</span>, fill = NA)</code></pre>
+          </li>
+          <li>
+            <h3>Behind the scenes: cleaning the raw data</h3>
+            <p>To finish, we review how the raw MIT file was cut down to Democratic and Republican votes for 2016, 2020 and 2024.</p>
+            <pre><code class="language-r">rawdata &lt;- read.csv(<span class="s">"rawdata.csv"</span>, stringsAsFactors = TRUE)
+
+data &lt;- rawdata %&gt;%
+  filter(party %in% c(<span class="s">"DEMOCRAT"</span>, <span class="s">"REPUBLICAN"</span>), year &gt;= 2016) %&gt;%
+  group_by(year, county_fips, party) %&gt;%
+  filter(if (any(mode == <span class="s">"TOTAL"</span>)) mode == <span class="s">"TOTAL"</span> else TRUE) %&gt;%
+  summarize(votes = sum(candidatevotes, na.rm = TRUE),
+            total = first(totalvotes)) %&gt;%
+  ungroup() %&gt;%
+  pivot_wider(names_from = party, values_from = votes) %&gt;%
+  rename(democrat = DEMOCRAT, republican = REPUBLICAN)</code></pre>
+          </li>
+        </ol>
+      </div>
+    </section>
+
   </main>
 
   <footer class="site-footer">
