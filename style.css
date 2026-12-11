@@ -17,8 +17,8 @@
   --signal:    #FF7F0E;   /* matplotlib orange, for small marks only (not text) */
   --rule:      #E3E6EA;   /* thin dividing lines */
 
-  /* ---- Type (fonts load from Google Fonts in the <head>) ---- */
-  --font-body: "DM Sans", "Helvetica Neue", Arial, sans-serif;
+  /* ---- Type (system fonts, nothing to download) ---- */
+  --font-body: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
