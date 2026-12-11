@@ -251,3 +251,17 @@ figcaption strong {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* lists inside text sections (e.g. workshop page) */
+.section .prose ul { margin: 0 0 1em; padding-left: 1.25em; max-width: 38rem; }
+.section .prose li { margin-bottom: 0.35em; }
+.section .prose ul:last-child { margin-bottom: 0; }
+
+/* package names and other code in text */
+code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.05em 0.3em;
+  background: rgb(17 20 24 / 0.05);
+  border-radius: 3px;
+}
