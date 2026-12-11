@@ -40,7 +40,7 @@
       <figure class="figure">
         <div class="plate">
           <img src="images/partisan-shift-2016-2020.png" width="1800" height="1050"
-               alt="Map of the contiguous United States with each county shaded by its change in Democratic vote share from 2016 to 2020. Most counties are pale blue, meaning a small shift toward Democrats. The strongest shifts toward Republicans, in deep red, are along the Texas border in the Rio Grande Valley, with lighter red in parts of Arkansas, Oklahoma and South Florida.">
+               alt="Map of the contiguous United States with each county shaded by its change in Democratic vote share from 2016 to 2020. Most counties are pale blue, meaning a small shift toward Democrats. The strongest shifts away from Democrats, in deep red, are along the Texas border in the Rio Grande Valley, with lighter red in parts of Arkansas, Oklahoma and South Florida.">
         </div>
         <figcaption>
           <p><strong>Figure 1.</strong> Change in the Democratic share of the presidential vote by county, 2016 to 2020, the map participants build during the workshop. Most counties moved slightly toward Democrats; the sharpest swing the other way was in South Texas. A blue county moved toward Democrats, which is not the same as Democrats winning it.</p>
@@ -88,14 +88,16 @@
         <ol class="step-list">
           <li>
             <h3>Load the packages</h3>
-            <p>Three packages do all the work: <code>tidyverse</code> for data and plots, <code>tigris</code> for Census boundary files, and <code>sf</code> for spatial data.</p>
+            <p>We start by loading the packages we need for cleaning and mapping. <code>tidyverse</code> is a family of packages for data manipulation and plotting, and <code>tigris</code> lets us access Census boundary data directly from R.</p>
+            <p>We don&rsquo;t strictly need <code>sf</code> for this workshop, since <code>tigris</code> does the heavy lifting, but you&rsquo;d use it to read your own spatial data into R, change its projection, or run spatial operations. If you&rsquo;ve never used these packages before, install them first.</p>
             <pre><code class="language-r">library(tidyverse) <span class="c"># manipulating data and plotting</span>
 library(tigris)    <span class="c"># accessing county and state shapes</span>
 library(sf)        <span class="c"># working with spatial data</span></code></pre>
           </li>
           <li>
             <h3>Load and inspect the election data</h3>
-            <p>Each row is one county in one election year, with total votes and votes for each party.</p>
+            <p>Our data is a cleaned version of the <a href="https://electionlab.mit.edu/data">MIT Election Data + Science Lab</a>&rsquo;s County Presidential Election Returns, 2000&ndash;2024. We call <code>head()</code> to see the first six rows and the variables we have: the year, Democratic and Republican vote counts, total votes, and each county&rsquo;s FIPS code.</p>
+            <p>A county FIPS code is a standardised five-digit number the federal government assigns to every US county. The first two digits identify the state and the last three the county, which lets us link county data from different sources, as we&rsquo;ll do later. The first rows are all from 2016, so we call <code>tail()</code> to see the 2020 observations that make up the second half of the data.</p>
             <pre><code class="language-r">countypres &lt;- read.csv(<span class="s">"countypres.csv"</span>, stringsAsFactors = TRUE)
 
 head(countypres) <span class="c"># first six rows</span>
@@ -103,7 +105,8 @@ tail(countypres) <span class="c"># last six rows</span></code></pre>
           </li>
           <li>
             <h3>Compute vote shares and fix the county codes</h3>
-            <p>Raw vote counts aren&rsquo;t comparable across counties of different sizes, so we turn them into shares. FIPS codes also need padding to five digits: Alabama&rsquo;s <code>1001</code> should be <code>01001</code>, or the join later will fail.</p>
+            <p>Next we calculate each party&rsquo;s vote share: party votes divided by total votes. <code>mutate()</code> adds the new columns, and the pipe <code>%&gt;%</code> passes the data from one step to the next. Shares are better than raw counts because they let us compare counties with very different numbers of voters.</p>
+            <p>Then a crucial step. FIPS codes are always five digits, but R read them as integers and dropped the leading zeros, so Alabama&rsquo;s <code>01001</code> became <code>1001</code>. When we later join to the spatial data, R matches the codes as text, so without those zeros the join fails. We convert the codes to text with <code>as.character()</code>, then use <code>str_pad()</code> to put the zeros back.</p>
             <pre><code class="language-r">countypres &lt;- countypres %&gt;%
   mutate(dem_share = democrat / total,
          rep_share = republican / total)
@@ -113,7 +116,8 @@ countypres &lt;- countypres %&gt;%
           </li>
           <li>
             <h3>Compute the partisan shift</h3>
-            <p>Reshape the data so each county is one row with a column per year, then subtract to get the change in Democratic share.</p>
+            <p>Could we subtract the 2016 Democratic share from the 2020 one right now? Not yet: each year is a separate row, so there aren&rsquo;t two columns to subtract. <code>pivot_wider()</code> fixes this by turning each value of <code>year</code> into its own column, filled with that year&rsquo;s <code>dem_share</code>. We <code>select()</code> the columns we need first, because R doesn&rsquo;t know what to do with the others. Afterwards, each county is one row with <code>dem_2016</code> and <code>dem_2020</code>.</p>
+            <p>Then <code>mutate()</code> computes the difference, which we call <code>shift</code>. A shift of +0.05 means Democrats won 5 percentage points more of that county&rsquo;s vote in 2020 than in 2016. A shift of &minus;0.05 does <em>not</em> necessarily mean Republicans gained 5 points: the rest of the vote could have gone to Republicans or to third parties.</p>
             <pre><code class="language-r">shift &lt;- countypres %&gt;%
   select(year, county_fips, dem_share) %&gt;%
   pivot_wider(names_from = year, values_from = dem_share, names_prefix = <span class="s">"dem_"</span>)
@@ -123,20 +127,23 @@ shift &lt;- shift %&gt;%
           </li>
           <li>
             <h3>Bring in the county shapes</h3>
-            <p><code>tigris</code> downloads Census boundary files straight into R as spatial data.</p>
+            <p>So far we&rsquo;ve only worked with tabular data, rows and columns. Now we bring in the spatial data: the polygon boundaries of every county, downloaded with <code>tigris</code>&rsquo;s <code>counties()</code> function.</p>
+            <p><code>options(tigris_use_cache = TRUE)</code> saves the download to your computer so it doesn&rsquo;t re-download every time you run the code. Inside <code>counties()</code>, <code>cb = TRUE</code> asks for simplified boundaries, and <code>resolution = "20m"</code> (a 1:20 million scale) is much faster than the default. The year doesn&rsquo;t matter much, since county boundaries rarely change.</p>
             <pre><code class="language-r">options(tigris_use_cache = TRUE)
 
 counties &lt;- counties(cb = TRUE, resolution = <span class="s">"20m"</span>, year = 2020)</code></pre>
           </li>
           <li>
             <h3>Join the shapes to the election data</h3>
-            <p>The shapes already carry a five-digit FIPS code, called <code>GEOID</code>, so we join on that.</p>
+            <p>To map the election data, we have to join the two tables, so we look for a join key: a variable that uniquely identifies rows in both. In <code>counties</code>, the FIPS code is stored in the <code>GEOID</code> column, and also split across <code>STATEFP</code> and <code>COUNTYFP</code>, which we could <code>paste()</code> together into a matching <code>county_fips</code>.</p>
+            <p><code>left_join()</code> keeps every county shape and brings in the matching row from our <code>shift</code> table wherever the codes line up. Here we join on <code>GEOID</code> directly, which just needs slightly different syntax because the two key columns have different names.</p>
             <pre><code class="language-r">map &lt;- counties %&gt;%
   left_join(shift, by = c(<span class="s">"GEOID"</span> = <span class="s">"county_fips"</span>))</code></pre>
           </li>
           <li>
             <h3>Draw a first map</h3>
-            <p><code>geom_sf()</code> draws each county and fills it by its shift. Dropping Alaska, Hawaii and Puerto Rico keeps the mainland readable.</p>
+            <p>Finally, we get to build our map with <code>ggplot2</code>. We start by giving <code>ggplot()</code> our data, then add layers with <code>+</code>. <code>geom_sf()</code> knows how to read the geometry column, <code>aes(fill = shift)</code> colours each county by its shift, and <code>color = NA</code> removes the county borders, which at national scale just add noise.</p>
+            <p>The first version is pushed into a corner because Alaska, Hawaii and Puerto Rico are in the data, so we filter out their state codes (<code>STATEFP</code>) to make the mainland easier to see.</p>
             <pre><code class="language-r">map &lt;- map %&gt;% filter(!STATEFP %in% c(<span class="s">"02"</span>, <span class="s">"15"</span>, <span class="s">"72"</span>)) <span class="c"># exclude Alaska, Hawaii, PR</span>
 
 ggplot(map) +
@@ -144,7 +151,8 @@ ggplot(map) +
           </li>
           <li>
             <h3>Choose a colour scale that tells the truth</h3>
-            <p>A diverging red&ndash;blue palette fits a shift that can go either way. We set limits that are the same on both sides so zero sits in the middle, and squish the few extreme counties to the ends of the scale instead of leaving them grey.</p>
+            <p><code>shift</code> has a meaningful midpoint, zero meaning no change, so a diverging palette fits. <code>"RdBu"</code> runs from red through white to blue. By default, though, it puts blue at the negative end, which is misleading when a positive shift means a move toward Democrats; <code>direction = 1</code> makes blue positive.</p>
+            <p>Next we set the scale&rsquo;s limits. The smallest shift is about &minus;0.29, so &plusmn;0.3 covers everything, but capping at &plusmn;20 percentage points shows more variation among typical counties. Counties beyond the cap would turn grey, like missing values, so <code>oob = scales::squish</code> gives them the darkest colour instead.</p>
             <pre><code class="language-r">ggplot(map) +
   geom_sf(aes(fill = shift), color = NA) +
   scale_fill_distiller(
@@ -155,7 +163,8 @@ ggplot(map) +
           </li>
           <li>
             <h3>Finish the map</h3>
-            <p>Add state borders, labels and a clean theme. This is the map at the top of this page.</p>
+            <p>Some finishing touches: <code>labels = scales::percent</code> shows the legend as percentages, <code>labs()</code> adds a title, caption and legend title, <code>theme_void()</code> removes the grey grid, and <code>theme(legend.position = "right")</code> places the legend.</p>
+            <p>We add state boundaries the same way we got the counties, with <code>tigris</code>&rsquo;s <code>states()</code>, filtering out the same states, and draw them as an extra <code>geom_sf()</code> layer with black lines and no fill. That gives us the finished map at the top of this page. Most counties are light to medium blue, shifting toward Democrats from 2016 to 2020, with exceptions in South Texas and southern Florida.</p>
             <pre><code class="language-r">states &lt;- states(cb = TRUE, resolution = <span class="s">"20m"</span>, year = 2020)
 states &lt;- states %&gt;% filter(!STATEFP %in% c(<span class="s">"02"</span>, <span class="s">"15"</span>, <span class="s">"72"</span>))
 
@@ -176,7 +185,7 @@ ggplot(map) +
           </li>
           <li>
             <h3>Zoom in on one state</h3>
-            <p>Participants pick a state to look at more closely. A blue county here moved toward Democrats, which doesn&rsquo;t mean Democrats won it.</p>
+            <p>Is there a state you&rsquo;d like to look at more closely? Texas stands out as an exception to the overall shift toward blue, so we filter the map to Texas. Remember that red here means a county moved away from Democrats, toward Republicans or third parties.</p>
             <pre><code class="language-r">ggplot(map %&gt;% filter(STATE_NAME == <span class="s">"Texas"</span>)) +
   geom_sf(aes(fill = shift), color = NA) +
   scale_fill_distiller(
