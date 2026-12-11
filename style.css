@@ -92,10 +92,22 @@ main,
   font-size: 1rem;
 }
 
-.site-id { display: flex; flex-direction: column; gap: 0.15rem; }
+.site-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0;
+}
+/* thin dividers between name, tagline and links */
+.site-tagline,
+.site-links {
+  margin: 0;
+  padding-left: 0.85rem;
+  margin-left: 0.85rem;
+  border-left: 1px solid var(--rule);
+}
 
 .site-tagline {
-  margin: 0;
   font-size: 0.875rem;
   line-height: 1.4;
   color: var(--muted);
@@ -105,8 +117,6 @@ main,
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
-  margin: 0.35rem 0 0;
-  padding: 0;
   list-style: none;
   font-size: 0.875rem;
 }
@@ -119,6 +129,13 @@ main,
 }
 .site-links a:hover { color: var(--accent); }
 .site-links svg { width: 1em; height: 1em; fill: currentColor; }
+
+/* on narrow screens, stack the name, tagline and links again */
+@media (max-width: 40rem) {
+  .site-id { flex-direction: column; align-items: flex-start; }
+  .site-tagline, .site-links { margin-left: 0; padding-left: 0; border-left: 0; }
+  .site-links { margin-top: 0.2rem; }
+}
 
 .site-name {
   font-weight: 600;
@@ -337,3 +354,24 @@ pre .s { color: #A34A00; }   /* strings */
 /* let wide code blocks scroll inside their box instead of stretching the page */
 .section > * { min-width: 0; }
 .section .prose .step-list > li { margin-bottom: 2.5rem; }
+
+/* longer intro and repository link (workshop page) */
+.lede-more { max-width: 38rem; margin: 1rem 0 0; color: var(--muted); }
+.repo-link { margin: 1.25rem 0 0; }
+.repo-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.5em 0.9em;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+.repo-link a:hover { border-color: var(--accent); color: var(--accent); }
+.repo-link svg { width: 1.1em; height: 1.1em; fill: currentColor; }
+
+/* appendix sections show "Appendix" instead of a section number */
+.section.appendix { counter-increment: none; }
+.section.appendix h2::before { content: "Appendix"; }

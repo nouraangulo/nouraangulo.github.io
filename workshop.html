@@ -34,6 +34,8 @@
     <section>
       <h1>Political Geographies in R</h1>
       <p class="lede">A hands-on workshop I designed and taught at the Empirical Reasoning Center in April 2026. Participants turn raw county election returns into maps of how America&rsquo;s political geography shifted across the 2016, 2020 and 2024 presidential elections.</p>
+      <p class="lede-more">In one session, participants go from a spreadsheet of vote counts to a finished, publication-ready map. Along the way they learn the core moves of spatial data work in R: reshaping data, pulling in Census boundary files, joining tables to shapes, and choosing colour scales that represent the data honestly. The workshop ends with an open exercise using the 2024 results, so everyone leaves with code they can adapt to their own questions.</p>
+      <p class="repo-link"><a href="https://github.com/nouraangulo/political-geographies-r"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Workshop code and data on GitHub</a></p>
 
       <figure class="figure">
         <div class="plate">
@@ -53,7 +55,8 @@
     <section class="section" aria-labelledby="why-heading">
       <h2 id="why-heading">Why this workshop</h2>
       <div class="prose">
-        <p>National results hide a lot. Mapping elections county by county shows where voters actually moved, and how much. The workshop shows how to get from a spreadsheet of vote counts to a map like this in a few dozen lines of R.</p>
+        <p>National results hide a lot. A two-point swing in the popular vote can mean very different things on the ground: some places moving sharply, others barely at all. Mapping elections county by county shows where voters actually moved, and how much.</p>
+        <p>These skills reach well beyond elections. The same workflow (clean the data, join it to boundaries, map it carefully) works for any data tied to places, from health outcomes to housing costs to school funding. The workshop shows how to get from a spreadsheet of vote counts to a map like the one above in a few dozen lines of R.</p>
       </div>
     </section>
 
@@ -81,7 +84,7 @@
     <section class="section steps" aria-labelledby="code-heading">
       <h2 id="code-heading">Step by step</h2>
       <div class="prose">
-        <p>The workshop code, in the order we build it. The data comes from the MIT Election Data + Science Lab, prepared for the session as <code>countypres.csv</code> and <code>fulldata.csv</code>.</p>
+        <p>The workshop code, in the order we build it. The data comes from the MIT Election Data + Science Lab, prepared for the session as <code>countypres.csv</code> and <code>fulldata.csv</code>. To follow along, download the notebook and data from the <a href="https://github.com/nouraangulo/political-geographies-r">GitHub repository</a>.</p>
         <ol class="step-list">
           <li>
             <h3>Load the packages</h3>
@@ -208,10 +211,15 @@ ggplot() +
   geom_sf(data = newmap, aes(fill = trend), color = NA) +
   geom_sf(data = states, color = <span class="s">"black"</span>, fill = NA)</code></pre>
           </li>
-          <li>
-            <h3>Behind the scenes: cleaning the raw data</h3>
-            <p>To finish, we review how the raw MIT file was cut down to Democratic and Republican votes for 2016, 2020 and 2024.</p>
-            <pre><code class="language-r">rawdata &lt;- read.csv(<span class="s">"rawdata.csv"</span>, stringsAsFactors = TRUE)
+        </ol>
+      </div>
+    </section>
+
+    <section class="section steps appendix" aria-labelledby="appendix-heading">
+      <h2 id="appendix-heading">Cleaning the raw data</h2>
+      <div class="prose">
+        <p>The workshop files <code>countypres.csv</code> and <code>fulldata.csv</code> were prepared from the raw MIT county returns (<code>rawdata.csv</code> in the <a href="https://github.com/nouraangulo/political-geographies-r">repository</a>). This code keeps only Democratic and Republican votes for 2016, 2020 and 2024, uses each county&rsquo;s total where results are also split by voting method, and reshapes the result to one row per county and year.</p>
+        <pre><code class="language-r">rawdata &lt;- read.csv(<span class="s">"rawdata.csv"</span>, stringsAsFactors = TRUE)
 
 data &lt;- rawdata %&gt;%
   filter(party %in% c(<span class="s">"DEMOCRAT"</span>, <span class="s">"REPUBLICAN"</span>), year &gt;= 2016) %&gt;%
@@ -222,8 +230,6 @@ data &lt;- rawdata %&gt;%
   ungroup() %&gt;%
   pivot_wider(names_from = party, values_from = votes) %&gt;%
   rename(democrat = DEMOCRAT, republican = REPUBLICAN)</code></pre>
-          </li>
-        </ol>
       </div>
     </section>
 
