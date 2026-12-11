@@ -98,12 +98,14 @@ main,
   align-items: baseline;
   gap: 0.25rem 0;
 }
-/* thin dividers between name, tagline and links */
+/* space after the name; thin divider before the links */
 .site-tagline,
 .site-links {
   margin: 0;
-  padding-left: 0.85rem;
   margin-left: 0.85rem;
+}
+.site-links {
+  padding-left: 0.85rem;
   border-left: 1px solid var(--rule);
 }
 
@@ -375,3 +377,6 @@ pre .s { color: #A34A00; }   /* strings */
 /* appendix sections show "Appendix" instead of a section number */
 .section.appendix { counter-increment: none; }
 .section.appendix h2::before { content: "Appendix"; }
+
+/* headings that should use the full width (e.g. the workshop title) */
+h1.h1-wide { max-width: none; }
