@@ -101,6 +101,25 @@ main,
   color: var(--muted);
 }
 
+.site-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.site-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--muted);
+  text-decoration: none;
+}
+.site-links a:hover { color: var(--accent); }
+.site-links svg { width: 1em; height: 1em; fill: currentColor; }
+
 .site-name {
   font-weight: 600;
   color: var(--ink);
